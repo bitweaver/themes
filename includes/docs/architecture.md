@@ -62,6 +62,9 @@ than perform domain mutations.
 CSS/JS/module lists are meant to stay cached; page-only `loadCss` /
 `loadJavascript` / `loadAjax` must pass `$pPersistent = FALSE` or those assets
 can leak onto unrelated pages after a cache-miss store on that FPM worker.
+`setStyle()` to a non-default style is the same class of leak for that
+style's `.css`; `loadStyle()` keeps those sheets request-only and omits
+other styles' sheets from the current response.
 
 Separately, main content width is controlled by Kernel config `layout-body` in
 `kernel/templates/html.tpl` (`container` vs `container-fluid`). Intermittent

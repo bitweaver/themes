@@ -79,7 +79,8 @@ When `BIT_CACHE_OBJECTS` is enabled, baseline queues are kept in the APCu
 `$pPersistent = FALSE` on `loadCss()` / `loadJavascript()` / `loadAjax()` so
 those assets stay request-local and cannot leak to other pages on the same
 worker. Package `bit_setup_inc.php` site-wide loads may keep the default
-(persistent) behavior. Site body width (`layout-body`) is a Kernel config
+(persistent) behavior. `loadStyle()` treats a non-default `setStyle()`
+sheet the same way (request-only, other styles omitted). Site body width (`layout-body`) is a Kernel config
 read from `html.tpl`. Per-request fluid overrides use `setRequestConfig()`,
 not `setConfig()`.
 

@@ -165,10 +165,9 @@ class BitThemes extends BitSingleton {
 	 */
 	function loadStyle() {
 		global $gBitSystem;
-		// load default css files
-		if( empty( $this->mStyles['styleSheet'] )) {
-			$this->mStyles['styleSheet'] = $this->getStyleCssFile( NULL, TRUE );
-		}
+		// Always refresh. A previous setStyle() must not keep another
+		// stylesheet URL in the APCu singleton's mStyles.
+		$this->mStyles['styleSheet'] = $this->getStyleCssFile( NULL, TRUE );
 
 		// load tpl files that need to be included
 		$this->loadTplFiles( "html_head_inc" );
@@ -177,16 +176,62 @@ class BitThemes extends BitSingleton {
 		// join javascript files that have been loaded
 		$this->mStyles['joined_javascript'] = $this->joinAuxFiles( 'js' );
 
+		// A per-request setStyle() must not leave that style's sheet in the
+		// persisted aux/raw lists. Omit other styles first, then register
+		// this request's sheet as persistent only when it is the site style.
+		$this->unloadInactiveStyleCss();
+		$persistStyle = ( $this->getStyle() === $gBitSystem->getConfig( 'style' ) );
+
 		// layout is called as the viry first, package css is around pos 300 and theme / browser are called last
 		// css inserted in <pkg>/html_head_inc.tpl is called before these files since these are inserted last
 //		$this->loadCss( $this->getLayoutCssFile(),       TRUE, 1,	TRUE, TRUE );
-		$this->loadCss( $this->getStyleCssFile(),        TRUE, 998,	TRUE, TRUE );
-		$this->loadCss( $this->getBrowserStyleCssFile(), TRUE, 999,	TRUE, TRUE );
+		$this->loadCss( $this->getStyleCssFile(),        TRUE, 998,	TRUE, TRUE, $persistStyle );
+		$this->loadCss( $this->getBrowserStyleCssFile(), TRUE, 999,	TRUE, TRUE, $persistStyle );
 		// check for customized CSS file
 		if( file_exists( CONFIG_PKG_PATH.'css/config.css' ) ) {
 			$this->loadCss( CONFIG_PKG_PATH.'css/config.css' );
 		}
 		$this->mStyles['joined_css'] = $this->joinAuxFiles( 'css' );
+	}
+
+	/**
+	 * Drop stylesheets for every style other than the active one from this
+	 * response. Those paths can sit in the APCu-cached aux/raw lists after a
+	 * request that called setStyle() to a non-default style.
+	 */
+	function unloadInactiveStyleCss() {
+		$current = $this->getStyle();
+		foreach( $this->getStyles() as $style ) {
+			if( empty( $style ) || $style === $current ) {
+				continue;
+			}
+			$path = $this->getStylePath( $style ).$style.'.css';
+			$url  = $this->getStyleUrl( $style ).$style.'.css';
+			foreach( array( $path, $url ) as $file ) {
+				$this->mUnloadFiles['css'][] = $file;
+				if( is_object( $this->mThemeCache ) ) {
+					$packed = $this->mThemeCache->getCacheFile( md5( $file ).'.css' );
+					if( !empty( $packed ) ) {
+						$this->mUnloadFiles['css'][] = $packed;
+					}
+				}
+			}
+			// Cached lists may still hold a URL, a query-string URL, or a
+			// packed path from a previous request. Match the style sheet by
+			// suffix so those forms drop too.
+			$suffix = '/'.$style.'/'.$style.'.css';
+			foreach( array( $this->mAuxFiles, $this->mRawFiles ) as $hash ) {
+				if( empty( $hash['css'] ) || !is_array( $hash['css'] ) ) {
+					continue;
+				}
+				foreach( $hash['css'] as $file ) {
+					$base = strtok( $file, '?' );
+					if( substr( $base, -strlen( $suffix ) ) === $suffix ) {
+						$this->mUnloadFiles['css'][] = $file;
+					}
+				}
+			}
+		}
 	}
 
 	/**

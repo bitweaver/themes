@@ -39,6 +39,13 @@ controllers and page setup includes (for example `designer_setup_inc.php` or
 bookstore admin). Those registrations go into request-only overlays that are
 merged for the current response and omitted from `__sleep()`.
 
+`loadStyle()` registers the active style sheet as persistent only when it is
+the configured site style. A request that calls `setStyle()` to another
+style loads that sheet as request-only, and other styles' sheets already in
+the cached lists are omitted from this response. Shift-reload sends
+`Cache-Control: no-cache`, which skips the APCu singleton
+(`BitBase::isRefreshRequest()`).
+
 For Bootstrap container width, `kernel/templates/html.tpl` renders
 `container{$gBitSystem->getConfig('layout-body')}`. Per-request full-width
 pages must call `$gBitSystem->setRequestConfig('layout-body', '-fluid')`
