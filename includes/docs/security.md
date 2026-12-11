@@ -40,6 +40,7 @@ it proves that the server executed a directly requested implementation file.
 - Secrets and credentials must remain in protected configuration, never in
   templates, responses, logs, or these documents.
 - File operations must use validated storage helpers and must prevent traversal.
+- Compiled templates run as PHP. `BitSmarty` sets `template_class` to `BitSmartyTemplate`, whose `BitSmartyCompiled` records each compiled file's inode, size and mtime in APCu when Smarty writes it, and recompiles from source any compiled file whose stamp does not match before it is included. After APCu is cleared every template compiles once more; without APCu (CLI) Smarty behaves as before. Config files loaded with `configLoad` and output caching are not covered.
 
 ## Package boundary
 

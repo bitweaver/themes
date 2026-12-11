@@ -16,6 +16,76 @@
 
 require_once( EXTERNAL_LIBS_PATH.'smarty/libs/Smarty.class.php' );
 
+/**
+ * BitSmartyCompiled runs only compiled templates this server wrote
+ *
+ * A compiled template is PHP that every page includes. Each time Smarty writes
+ * one, its inode, size and mtime are kept in APCu. Before a compiled file is
+ * included the stamp must match; a file that was planted, copied over or
+ * edited in the compile directory is compiled again from its source instead.
+ * After APCu is emptied (php-fpm restart) each template is compiled once more.
+ * Without APCu (the CLI) Smarty's own behaviour is unchanged.
+ *
+ * @package themes
+ */
+class BitSmartyCompiled extends Smarty_Template_Compiled {
+	const STAMP_PREFIX = 'bitsmarty_compiled:';
+
+	public static function load( $_template ) {
+		$compiled = new BitSmartyCompiled();
+		if( $_template->source->handler->hasCompiledHandler ) {
+			$_template->source->handler->populateCompiledFilepath( $compiled, $_template );
+		} else {
+			$compiled->populateCompiledFilepath( $_template );
+		}
+		return $compiled;
+	}
+
+	public static function isStamping() {
+		return function_exists( 'apcu_enabled' ) && apcu_enabled();
+	}
+
+	public static function getFileStamp( $pFile ) {
+		clearstatcache( TRUE, $pFile );
+		if( $stat = @stat( $pFile )) {
+			return $stat['ino'].':'.$stat['size'].':'.$stat['mtime'];
+		}
+		return NULL;
+	}
+
+	public function process( Smarty_Internal_Template $_smarty_tpl ) {
+		if( $this->exists && self::isStamping() && !$_smarty_tpl->source->handler->recompiled && !$_smarty_tpl->source->handler->uncompiled ) {
+			$stamp = self::getFileStamp( $this->filepath );
+			if( empty( $stamp ) || apcu_fetch( self::STAMP_PREFIX.$this->filepath ) !== $stamp ) {
+				// not written by this server: compile from source before anything is included
+				$this->exists = FALSE;
+			}
+		}
+		parent::process( $_smarty_tpl );
+	}
+
+	public function write( Smarty_Internal_Template $_template, $code ) {
+		$ret = parent::write( $_template, $code );
+		if( $ret && self::isStamping() && !$_template->source->handler->recompiled && ( $stamp = self::getFileStamp( $this->filepath ))) {
+			apcu_store( self::STAMP_PREFIX.$this->filepath, $stamp );
+		}
+		return $ret;
+	}
+}
+
+/**
+ * BitSmartyTemplate loads its compiled code through BitSmartyCompiled
+ *
+ * @package themes
+ */
+class BitSmartyTemplate extends Smarty_Internal_Template {
+	public function loadCompiled( $force = false ) {
+		if( $force || !isset( $this->compiled )) {
+			$this->compiled = BitSmartyCompiled::load( $this );
+		}
+	}
+}
+
 
 /**
  * PermissionCheck
@@ -48,6 +118,8 @@ class BitSmarty extends Smarty {
 	function __construct() {
 		global $smarty_force_compile, $smarty_debugging;
 		parent::__construct();
+		// compiled templates are checked before they are included
+		$this->template_class = 'BitSmartyTemplate';
 		$this->mCompileRsrc = NULL;
 		$this->config_dir = "configs/";
 		// $this->caching = TRUE;
