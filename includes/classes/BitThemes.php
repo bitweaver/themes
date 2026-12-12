@@ -258,7 +258,11 @@ class BitThemes extends BitSingleton {
 	 */
 	function setStyle( $pStyle ) {
 		global $gBitSmarty;
-		if( file_exists( CONFIG_PKG_PATH.'themes/'.$pStyle ) ) {
+		// A style is a directory name directly under config/themes/. Request
+		// values reach this (?style=, the bw-theme cookie, stored preferences),
+		// and the name becomes both the template override path and the Smarty
+		// compile directory, so refuse anything that could leave that folder.
+		if( is_string( $pStyle ) && preg_match( '/^[A-Za-z0-9_-]+\z/', $pStyle ) && is_dir( CONFIG_PKG_PATH.'themes/'.$pStyle ) ) {
 			$this->mStyle = $pStyle;
 			$gBitSmarty->verifyCompileDir();
 		}
