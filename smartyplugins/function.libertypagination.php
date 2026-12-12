@@ -51,9 +51,9 @@ function smarty_function_libertypagination($params, &$gBitSmarty) {
 		for( $pageCount = 1; $pageCount < $params['numPages']+1; $pageCount++ ) {
 			if( $pageCount != $params[$pgnName] ) {
 				if( !empty( $params['ajaxId'] ) ) {
-					$pages[] = '<a href="javascript:void(0);" onclick="BitAjax.updater(\''.$params['ajaxId']."','".$_SERVER['REQUEST_URI']."','".$pgnName.'='.$pageCount.$pgnVars.'\')'.'">'.( $pageCount ).'</a>';
+					$pages[] = '<a href="javascript:void(0);" onclick="BitAjax.updater(\''.$params['ajaxId']."',".htmlspecialchars( json_encode( $_SERVER['REQUEST_URI'] ), ENT_QUOTES, 'UTF-8' ).",'".$pgnName.'='.$pageCount.$pgnVars.'\')'.'">'.( $pageCount ).'</a>';
 				} else {
-					$pages[] = '<a href="'.$_SERVER['SCRIPT_NAME'].'?'.$pgnName.'='.$pageCount.$pgnVars.'">'.( $pageCount ).'</a>';
+					$pages[] = '<a href="'.htmlspecialchars( $_SERVER['SCRIPT_NAME'], ENT_QUOTES, 'UTF-8' ).'?'.$pgnName.'='.$pageCount.$pgnVars.'">'.( $pageCount ).'</a>';
 				}
 			} else {
 				$pages[] = '<strong>'.$pageCount.'</strong>';
